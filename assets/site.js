@@ -35,16 +35,22 @@ const names = {
   research: ['研究方向','Research'],
   papers: ['论文发表','Publications'],
   projects: ['研究项目','Projects'],
+  blog: ['研究笔记','Research Notes'],
   cv: ['简历','CV']
 };
 const pages = Object.keys(names).filter(id => !['papers','projects'].includes(id) || profile[id].length);
+let beamView;
 function themeButton() {
   const dark = document.documentElement.dataset.theme==='dark';
   const label = dark?t('切换至浅色','Light mode'):t('切换至深色','Dark mode');
   $('theme').innerHTML=icon(dark?'sun':'moon');
   $('theme').title=label;
   $('theme').setAttribute('aria-label',label);
-  drawPattern($('pattern'));
+  if (page === 'blog') {
+    beamView.redraw();
+  } else {
+    drawPattern($('pattern'));
+  }
 }
 function header() {
   const searchLabel=t('搜索','Search');
@@ -106,6 +112,7 @@ function hero() {
     </div><canvas width="1760" height="960" id="pattern" aria-hidden="true"></canvas></div>`;
 }
 function content(id) {
+  if(id==='blog') return researchNote();
   if(id==='cv') return cv();
   if(id==='about') return section('bio','person',value(names.about),`<p>${value(profile.intro)}</p><p>${t('我的研究方向包括','My research interests include ')}${join(profile.interests)}${t('。','.')}</p>
     <p>${external(profile.labUrl,value(profile.lab))}</p>`)+section('education','school',t('教育经历','Education'),'<div class="timeline">'+entries(profile.education)+'</div>');
@@ -115,18 +122,25 @@ function content(id) {
     (id==='projects'?section('github','code','GitHub',entries(profile.repositories)):'');
 }
 function render() {
-  const [lang,id] = location.hash.slice(1).split('/');
+  const [lang,id,example] = location.hash.slice(1).split('/');
+  const translating = page === 'blog' && id === 'blog' && en !== (lang !== 'zh');
+  const anchor = translating && Array.from(document.querySelectorAll('article .topic-anchor, article section'))
+    .reverse().find(el => el.getBoundingClientRect().top < 110)?.id;
   en = lang!=='zh';
   page = pages.includes(id)?id:'cv';
   document.documentElement.lang=t('zh-CN','en');
   document.title=tr(names[page])+' | '+tr(profile.name);
   header();
-  $('main').innerHTML=hero()+content(page);
+  beamView?.disconnect();
+  $('main').innerHTML = (page === 'blog' ? '' : hero()) + content(page);
+  beamView = page === 'blog' ? mountExperiment() : null;
   if (page==='cv') $('print').title=t('打印或另存为 PDF','Print or save as PDF');
   if($('print')) $('print').onclick=()=>window.print();
   $('foot').innerHTML=`<span>© ${new Date().getFullYear()} ${value(profile.name)}</span><span>${external('https://github.com/'+profile.github,'GitHub')}</span>`;
   themeButton();
-  window.scrollTo(0,0);
+  if (page === 'blog' && example === 'pso') document.querySelector('.pso-link').click();
+  else if (anchor) $(anchor)?.scrollIntoView();
+  else window.scrollTo(0,0);
 }
 function results() {
   const q=$('query').value.trim().toLowerCase();
@@ -134,8 +148,10 @@ function results() {
   const source=document.createElement('div');
   pages.forEach(id=>{
     source.innerHTML=content(id);
-    if (!q || tr(names[id]).toLowerCase().includes(q)) {
-      matches.push([id,'',value(names[id])]);
+    const nameMatch = tr(names[id]).toLowerCase().includes(q);
+    const noteMatch = id === 'blog' && ['.topics','.note-intro'].some(sel=>source.querySelector(sel).textContent.toLowerCase().includes(q));
+    if (!q || nameMatch || noteMatch) {
+      matches.push([id,'',id === 'blog' ? value(names[id]) + ' · ' + noteTitle() : value(names[id])]);
     } else {
       source.querySelectorAll('section').forEach(s=>{
         if(s.textContent.toLowerCase().includes(q)) matches.push([id,s.id,value(names[id])+' · '+esc(s.querySelector('h2').textContent)]);
