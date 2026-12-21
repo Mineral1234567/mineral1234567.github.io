@@ -17,12 +17,15 @@ function noteHeader() {
   return `<header class="note-intro">
     <div>
       <p class="note-byline">${t('研究笔记', 'Research notes')} <span>·</span> UCMMT 2025 <span>→</span> IEEE TAP 2026</p>
-      <h2>${noteTitle()}</h2>
+      <h1>${noteTitle()}</h1>
       <p class="standfirst">${t(
         '圆极化漏波天线如何控制波束？旋转贴片可以补偿导波传播带来的相位差，改变波束指向。调节各单元泄漏的功率，则能控制副瓣。',
         'In a circularly polarized leaky-wave antenna, rotating each patch compensates for phase delay along the guide. The power radiated by each patch shapes the sidelobes.'
       )}</p>
-      <button type="button" class="pso-link" data-example="optimize">${t('演示粒子群优化（PSO）','Explore particle swarm optimization (PSO)')} ↓</button>
+      <div class="note-shortcuts">
+        <button type="button" data-example="taper">${t('调节窄波束', 'Steer a pencil beam')} ↓</button>
+        <button type="button" class="pso-link" data-example="optimize">${t('运行 PSO 平顶波束演示','Run the flat-top PSO demo')} ↓</button>
+      </div>
     </div>
     <figure class="guide-figure"><canvas id="waveguide" width="1200" height="672" role="img" aria-label="${t('基片集成波导上的旋转贴片单元，局部示意图','Schematic detail of rotated patches on a substrate-integrated waveguide')}"></canvas>
       <figcaption>${t('波导局部示意 · 波前随主瓣方向转动','Waveguide detail · wavefronts follow the main beam')}</figcaption>
@@ -230,9 +233,8 @@ function researchNote() {
   const papers = ['11286789','11733535'].map(id =>
     profile.papers.find(paper => paper.url.endsWith('/' + id))
   ).filter(Boolean);
-  return `<div class="note">${noteOverview()}
-    <article>
-    <div class="topic-anchor" id="phase-compensation" tabindex="-1">${topicsLink()}</div>
+  return `<article class="note">
+    <div class="topic-anchor">${topicsLink()}</div>
     ${noteHeader()}
     <div class="note-text">${phaseNotes()}</div>
     ${simulator()}
@@ -240,8 +242,7 @@ function researchNote() {
       ${section('note-sources', 'book', t('相关论文', 'Papers behind this note'), entries(papers))}
     </div>
     <div class="note-end">${topicsLink()}</div>
-    </article>
-  </div>`;
+  </article>`;
 }
 function fixedLabel(number, unit) {
   return number === null ? '—' : number.toFixed(1).replace('-', '−') + unit;
@@ -372,9 +373,10 @@ function mountExperiment() {
   const {count, aperture, pattern} = arrayModel;
   const buttons = Array.from($('elements').children);
   const chart = $('af-chart');
-  experiment.flat = location.hash.endsWith('/blog/flat-top');
+  experiment.flat = location.hash.endsWith('/flat-top');
   if (!experiment.flat) experiment.zoom = false;
-  if (experiment.flat) document.querySelector('.lang').href = href('blog/flat-top', !en);
+  const modePath = flat => flat ? notePath + '/flat-top' : notePath;
+  document.querySelector('.lang').href = href(modePath(experiment.flat), !en);
   let reference, current, pointer = null;
   let lastAngle;
   const optimizer = mountOptimizer(update);
@@ -499,7 +501,7 @@ function mountExperiment() {
     optimizer.clear();
     experiment.flat = flat;
     experiment.zoom = false;
-    const path = flat ? 'blog/flat-top' : 'blog';
+    const path = modePath(flat);
     history.replaceState(null, '', href(path));
     document.querySelector('.lang').href = href(path, !en);
     pointer = null;
@@ -537,17 +539,6 @@ function mountExperiment() {
     renderChart();
   };
   $('reset-beam').onclick = () => preset(experiment.flat ? 'flat' : 'taper');
-  $('read-note').onclick = () => {
-    $('phase-compensation').scrollIntoView({block:'start'});
-    $('phase-compensation').focus({preventScroll:true});
-  };
-  document.querySelector('#nav [aria-current]').onclick = () => window.scrollTo(0,0);
-  document.querySelectorAll('[data-topics]').forEach(button => {
-    button.onclick = () => {
-      window.scrollTo(0,0);
-      $('read-note').focus({preventScroll:true});
-    };
-  });
   document.querySelectorAll('[data-example]').forEach(button => {
     button.onclick = () => {
       preset(button.dataset.example);
@@ -567,10 +558,7 @@ function mountExperiment() {
   observer.observe(chart);
   update();
   return {
-    redraw() {
-      drawTopicFigures();
-      drawExperiment();
-    },
+    redraw: drawExperiment,
     disconnect() {
       optimizer.disconnect();
       observer.disconnect();

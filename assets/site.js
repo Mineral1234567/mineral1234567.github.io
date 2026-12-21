@@ -46,11 +46,9 @@ function themeButton() {
   $('theme').innerHTML=icon(dark?'sun':'moon');
   $('theme').title=label;
   $('theme').setAttribute('aria-label',label);
-  if (page === 'blog') {
-    beamView.redraw();
-  } else {
-    drawPattern($('pattern'));
-  }
+  if (beamView) beamView.redraw();
+  else if (page === 'blog') drawTopicFigures();
+  else drawPattern($('pattern'));
 }
 function header() {
   const searchLabel=t('搜索','Search');
@@ -112,7 +110,7 @@ function hero() {
     </div><canvas width="1760" height="960" id="pattern" aria-hidden="true"></canvas></div>`;
 }
 function content(id) {
-  if(id==='blog') return researchNote();
+  if(id==='blog') return noteOverview();
   if(id==='cv') return cv();
   if(id==='about') return section('bio','person',value(names.about),`<p>${value(profile.intro)}</p><p>${t('我的研究方向包括','My research interests include ')}${join(profile.interests)}${t('。','.')}</p>
     <p>${external(profile.labUrl,value(profile.lab))}</p>`)+section('education','school',t('教育经历','Education'),'<div class="timeline">'+entries(profile.education)+'</div>');
@@ -123,17 +121,19 @@ function content(id) {
 }
 function render() {
   const [lang,id,example] = location.hash.slice(1).split('/');
-  const translating = page === 'blog' && id === 'blog' && en !== (lang !== 'zh');
-  const anchor = translating && Array.from(document.querySelectorAll('article .topic-anchor, article section'))
+  // Keep the previous flat-top and PSO links as entry points into the article.
+  const detail = id === 'blog' && ['beam-shaping', 'flat-top', 'pso'].includes(example);
+  const translating = detail && beamView && en !== (lang !== 'zh');
+  const anchor = translating && Array.from(document.querySelectorAll('article section'))
     .reverse().find(el => el.getBoundingClientRect().top < 110)?.id;
   en = lang!=='zh';
   page = pages.includes(id)?id:'cv';
   document.documentElement.lang=t('zh-CN','en');
-  document.title=tr(names[page])+' | '+tr(profile.name);
+  document.title = (detail ? noteTitle() : tr(names[page])) + ' | ' + tr(profile.name);
   header();
   beamView?.disconnect();
-  $('main').innerHTML = (page === 'blog' ? '' : hero()) + content(page);
-  beamView = page === 'blog' ? mountExperiment() : null;
+  $('main').innerHTML = detail ? researchNote() : (page === 'blog' ? '' : hero()) + content(page);
+  beamView = detail ? mountExperiment() : null;
   if (page==='cv') $('print').title=t('打印或另存为 PDF','Print or save as PDF');
   if($('print')) $('print').onclick=()=>window.print();
   $('foot').innerHTML=`<span>© ${new Date().getFullYear()} ${value(profile.name)}</span><span>${external('https://github.com/'+profile.github,'GitHub')}</span>`;
@@ -149,14 +149,19 @@ function results() {
   pages.forEach(id=>{
     source.innerHTML=content(id);
     const nameMatch = tr(names[id]).toLowerCase().includes(q);
-    const noteMatch = id === 'blog' && ['.topics','.note-intro'].some(sel=>source.querySelector(sel).textContent.toLowerCase().includes(q));
-    if (!q || nameMatch || noteMatch) {
-      matches.push([id,'',id === 'blog' ? value(names[id]) + ' · ' + noteTitle() : value(names[id])]);
-    } else {
-      source.querySelectorAll('section').forEach(s=>{
-        if(s.textContent.toLowerCase().includes(q)) matches.push([id,s.id,value(names[id])+' · '+esc(s.querySelector('h2').textContent)]);
-      });
+    const articleMatch = id === 'blog' && source.querySelector('.topic-card').textContent.toLowerCase().includes(q);
+    if (!q || nameMatch) matches.push([id,'',value(names[id])]);
+    if (id === 'blog') {
+      source.innerHTML = researchNote();
+      if (articleMatch || source.querySelector('.note-intro').textContent.toLowerCase().includes(q)) {
+        matches.push([notePath,'',value(names[id])+' · '+noteTitle()]);
+        return;
+      }
     }
+    if (!q || nameMatch) return;
+    source.querySelectorAll('section').forEach(s=>{
+      if(s.textContent.toLowerCase().includes(q)) matches.push([id === 'blog' ? notePath : id,s.id,value(names[id])+' · '+esc(s.querySelector('h2').textContent)]);
+    });
   });
   $('results').innerHTML=matches.map(([id,part,label])=>`<a href="${href(id)}" data-part="${part}">${label}${icon('external')}</a>`).join('') || '<p>'+t('没有匹配的内容','No results')+'</p>';
 }
@@ -185,7 +190,10 @@ $('results').onclick=e=>{
   $('search').close();
   history.pushState({},'',a.hash);
   render();
-  $(a.dataset.part)?.scrollIntoView();
+  const part = $(a.dataset.part);
+  const details = part?.querySelector('details');
+  if (details) details.open = true;
+  part?.scrollIntoView();
 };
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k') {

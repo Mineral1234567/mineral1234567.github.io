@@ -1,55 +1,34 @@
 'use strict';
 
+const notePath = 'blog/beam-shaping';
+
 function noteOverview() {
-  const cards = [
-    {
-      action: 'id="read-note" aria-controls="phase-compensation"',
-      figure: 'guide-preview', width: 1200, height: 672,
-      area: t('漏波天线', 'Leaky-wave antennas'),
-      type: t('论文笔记', 'Paper note'),
-      title: t('用直接相位补偿实现法向辐射', 'Direct phase compensation for broadside radiation'),
-      summary: t('旋转圆极化贴片，补偿导波沿馈线传播产生的相位延迟。', 'How patch rotation compensates for phase delay along the feed.'),
-      label: 'UCMMT 2025 → IEEE TAP 2026'
-    },
-    {
-      action: 'data-example="taper" aria-controls="beam"',
-      figure: 'pencil-preview', width: 900, height: 450,
-      area: t('阵列天线', 'Antenna arrays'),
-      type: t('交互演示', 'Interactive demo'),
-      title: t('窄波束扫描与副瓣控制', 'Beam steering and sidelobe control'),
-      summary: t('调整指向角、边缘幅度和单元相位，观察主瓣与副瓣的变化。', 'Vary the steering angle, edge amplitude and phase of each element.'),
-      label: t('17 单元线阵', '17-element linear array')
-    },
-    {
-      action: 'data-example="optimize" aria-controls="beam"',
-      figure: 'flat-preview', width: 1020, height: 450,
-      area: t('粒子群优化', 'Particle swarm optimization'),
-      type: t('交互演示', 'Interactive demo'),
-      title: t('用 PSO 合成平顶波束', 'Flat-top beam synthesis with PSO'),
-      summary: t('联合优化各单元的幅度与相位，减小带内起伏和阻带峰值。', 'Tune amplitude and phase together to reduce ripple and stopband peaks.'),
-      label: t('32 个粒子 · 100 次迭代', '32 particles · 100 iterations')
-    }
-  ];
-  return `<header class="topics" id="topics">
+  return `<div class="note topics" id="topics">
     <h1>${t('研究笔记', 'Research Notes')}</h1>
     <p class="topics-sub">${t('圆极化漏波天线、波束赋形与粒子群优化。', 'Circularly polarized leaky-wave antennas, beam shaping and particle swarm optimization.')}</p>
-    <p class="topics-lead">${t('从法向辐射到平顶波束，探索 17 个单元的幅度和相位如何塑造方向图。', 'How do the amplitudes and phases of 17 elements shape a beam?')}</p>
-    <div class="topic-grid">
-      ${cards.map(card => `<button type="button" class="topic-card" ${card.action}>
-        <span class="topic-figure"><canvas id="${card.figure}" width="${card.width}" height="${card.height}" aria-hidden="true"></canvas></span>
-        <span class="topic-copy">
-          <span class="topic-meta"><b>${card.area}</b> <span>/</span> ${card.type}</span>
-          <span class="topic-name">${card.title}</span>
-          <span class="topic-desc">${card.summary}</span>
-          <span class="topic-foot">${card.label} ${icon('external')}</span>
-        </span>
-      </button>`).join('')}
-    </div>
-  </header>`;
+    <a class="topic-card" href="${href(notePath)}" aria-labelledby="note-name" aria-describedby="note-description">
+      <div class="topic-figure" aria-hidden="true">
+        <canvas id="guide-preview" width="1200" height="672"></canvas>
+        <canvas id="pencil-preview" width="900" height="450"></canvas>
+        <canvas id="flat-preview" width="1020" height="450"></canvas>
+      </div>
+      <div class="topic-copy">
+        <p class="topic-meta"><b>${t('漏波天线', 'Leaky-wave antennas')}</b> <span>/</span> ${t('交互式研究笔记', 'Interactive note')}</p>
+        <h2 id="note-name">${noteTitle()}</h2>
+        <p id="note-description">${t(
+          '从圆极化贴片的直接相位补偿出发，调节 17 单元阵列的波束指向与副瓣，再用粒子群优化（PSO）合成平顶波束。',
+          'Explore direct phase compensation, steer a 17-element array and control its sidelobes, then use particle swarm optimization (PSO) to shape a flat-top beam.'
+        )}</p>
+        <div class="topic-foot"><span>UCMMT 2025 → IEEE TAP 2026</span>
+          <span>${t('阅读笔记', 'Read note')}${icon('external')}</span>
+        </div>
+      </div>
+    </a>
+  </div>`;
 }
 
 function topicsLink() {
-  return `<button type="button" class="topics-link" data-topics>↑ ${t('返回研究笔记目录', 'Back to Research Notes')}</button>`;
+  return `<a class="topics-link" href="${href('blog')}">← ${t('返回研究笔记', 'Back to Research Notes')}</a>`;
 }
 
 // Draw the overview from the same array model as the interactive experiments.
